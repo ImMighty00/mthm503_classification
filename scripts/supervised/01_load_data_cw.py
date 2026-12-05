@@ -3,13 +3,13 @@ from pathlib import Path
 import sys
 
 
-# Ensure project root is on the Python path
+
 script_path = Path(__file__).resolve()
 PROJECT_ROOT = script_path.parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.utils import load_duck_data  # noqa: E402
+from src.utils import load_duck_data
 
 
 COLUMNS_TO_KEEP = ["driver_injured", "sex_of_driver", "first_point_of_impact",

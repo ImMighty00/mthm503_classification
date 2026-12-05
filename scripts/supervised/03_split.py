@@ -2,13 +2,13 @@ import click
 import pandas as pd
 from pathlib import Path
 import sys
-# The next few lines ensure that the project root is in the Python path,
-# allowing us to import modules from the project.
+
+
 script_path = Path(__file__).resolve()
 PROJECT_ROOT = script_path.parents[2]
 if (str(PROJECT_ROOT) not in sys.path):
     sys.path.insert(0, str(PROJECT_ROOT))
-from src.supervised.supervised_core import (perform_split,  # noqa: E402
+from src.supervised.supervised_core import (perform_split,
                                             prepare_features)
 from src.utils import FALLBACKS_USED, report_fallbacks_used
 

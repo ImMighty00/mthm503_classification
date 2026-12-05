@@ -47,7 +47,7 @@ def load_duck_data(query, duck_file):
 
 def warn_if_in_rstudio():
     """Detect if running under RStudio/reticulate and print a warning."""
-    # reticulate embeds Python in-process and sets these environment variables
+
     in_rstudio = any(
         "RSTUDIO" in k or "RETICULATE" in k for k in os.environ.keys()
     )
@@ -96,7 +96,7 @@ def prepare_collision_data(query_text):
     """
     df = load_pg_data(query_text)
     df.set_index("local_authority_ons_district", inplace=True)
-    # Convert and normalize
+
     df[df.columns[1:7]] = df[df.columns[1:7]].astype(float)
     df[df.columns[0]] = df[df.columns[0]].astype(float)
     df.iloc[:, 1:7] = df.iloc[:, 1:7].div(df.iloc[:, 0], axis=0)

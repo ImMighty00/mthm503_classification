@@ -151,7 +151,7 @@ def plot_cluster_scatter(df_pca, labels, title="Cluster Visualisation"):
     ax.set_title(title)
     ax.set_xlabel('Principal Component 1')
     ax.set_ylabel('Principal Component 2')
-    # Add a legend
+
     legend = ax.legend(*scatter.legend_elements(), title="Clusters")
     ax.add_artist(legend)
     fig.tight_layout()
@@ -161,7 +161,7 @@ def plot_cluster_scatter(df_pca, labels, title="Cluster Visualisation"):
 def create_boxplot(df, title="Box Plot"):
     """Takes a DataFrame, returns a Matplotlib Figure."""
     df_numeric = df.select_dtypes(include=['number'])
-    # We create the figure explicitly to return it
+
     fig, ax = plt.subplots(figsize=(10, 6))
     df_numeric.boxplot(ax=ax)
     ax.set_title(title, fontsize=14)
@@ -203,20 +203,18 @@ def _scatter(df, title):
     Takes a dataframe 'df' and a string 'title'.
     Generates a scatter matrix of all numeric variables using Matplotlib.
     """
-    # 1. Filter for only numeric columns to avoid errors
+
     df_numeric = df.select_dtypes(include=['number'])
-    # 2. Create the scatter matrix
-    # figsize ensures the plots aren't too cramped
+
     _ = pd.plotting.scatter_matrix(
         df_numeric,
         alpha=0.5,
         figsize=(12, 12),
         diagonal='hist'
     )
-    # 3. Add the title
-    # We use suptitle because scatter_matrix is a grid of subplots
+
     plt.suptitle(title, fontsize=16)
-    # 4. Adjust layout so labels don't overlap
+
     plt.tight_layout(rect=[0, 0.03, 1, 0.95])
     return plt.gcf()
 
@@ -231,7 +229,7 @@ def plot_centroids(scaled_centers, scaler, colnames, k):
     5. Each plot should show all features, with bars for each cluster.
     6. Return a list containing the two Figure objects.
     """
-    # Prepare the two datasets
+
     original_centers = scaler.inverse_transform(scaled_centers)
     data_sets = [
         ("Original Scale", pd.DataFrame(original_centers, columns=colnames)),
@@ -243,11 +241,11 @@ def plot_centroids(scaled_centers, scaler, colnames, k):
     figs = []
     for title_prefix, df in data_sets:
         fig, ax = plt.subplots(figsize=(10, 6))
-        # Setup for grouped bar chart
+
         x = np.arange(len(colnames))
         width = 0.8 / k
         for j in range(k):
-            # Offset bars so they sit side-by-side for each cluster
+
             offset = (j - (k - 1) / 2) * width
             values = df.iloc[j].values
             ax.bar(x + offset, values, width, label=f'Cluster {j}')

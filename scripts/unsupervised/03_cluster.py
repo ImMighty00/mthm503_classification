@@ -2,14 +2,14 @@ import click
 import pandas as pd
 import sys
 from pathlib import Path
-# The next few lines ensure that the project root is in the Python path,
-# allowing us to import modules from the project.
+
+
 script_path = Path(__file__).resolve()
 PROJECT_ROOT = script_path.parents[2]
 if (str(PROJECT_ROOT) not in sys.path):
     sys.path.insert(0, str(PROJECT_ROOT))
-# Now we can import any project-specific utilities if needed
-from src.unsupervised.unsupervised_core import (  # noqa: E402
+
+from src.unsupervised.unsupervised_core import (
     scale_data, compute_linkage, create_dendrogram, get_cluster_labels,
     project_pca, plot_cluster_scatter, run_kmeans, plot_centroids)
 from src.utils import FALLBACKS_USED, report_fallbacks_used
@@ -25,7 +25,7 @@ def main(input_csv, out_dir, height, k):
     scaler, df_scaled = scale_data(df)
     p = Path(out_dir)
     p.mkdir(parents=True, exist_ok=True)
-    # Hierarchical Clustering
+
     Z = compute_linkage(df_scaled)
     fig_dendro = create_dendrogram(Z, title="Dendrogram")
     fig_dendro.savefig(p / "dendrogram.jpg", format='jpg', dpi=150)
@@ -38,7 +38,7 @@ def main(input_csv, out_dir, height, k):
     fig = plot_cluster_scatter(df_pca, labels, title=f"Hierarchical Clusters (Height {height})")
     fig.savefig(p / "hcluster_scatter.jpg", dpi=150)
     click.echo(f"Scatter plot saved in {p}")
-    # Now for kmeans
+
     model = run_kmeans(df_scaled, k)
     membership = df[["geography_code", "lsoa_name"]].copy()
     membership["cluster"] = model.labels_
