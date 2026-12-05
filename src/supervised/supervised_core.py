@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
 from itertools import combinations
 from sklearn.metrics import classification_report, roc_curve, auc
@@ -8,11 +9,20 @@ from sklearn.discriminant_analysis import (
     LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis)
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.base import clone
 
 from src.supervised.stubs import (
-    stub_get_metrics_df, stub_generate_predictions, stub_compute_roc_data, stub_perform_split,
-    stub_get_classifier, stub_train_model, stub_prepare_features, stub_encode_labels)
-from src.utils import NotImplementedExercise, fallback_to
+    stub_get_metrics_df,
+    stub_generate_predictions,
+    stub_compute_roc_data,
+    stub_perform_split,
+    stub_get_classifier,
+    stub_train_model,
+    stub_prepare_features,
+    stub_encode_labels,
+)
+from src.utils import fallback_to
 
 
 """
@@ -35,6 +45,13 @@ MODELS = {
     "qda": QuadraticDiscriminantAnalysis(priors=[0.5, 0.5]),
     "logistic": LogisticRegression(max_iter=1000, random_state=42),
     "tree": DecisionTreeClassifier(max_depth=5, random_state=42),
+    "forest": RandomForestClassifier(
+        n_estimators=200,
+        max_depth=5,
+        class_weight="balanced",
+        random_state=42,
+        n_jobs=-1,
+    ),
 }
 
 
@@ -49,7 +66,10 @@ def prepare_features(df, target_var):
        using pd.get_dummies().
     5. Return X and y.
     """
-    raise NotImplementedExercise
+    y = df[target_var].copy()
+    X_pre = df.drop(columns=[target_var])
+    X = pd.get_dummies(X_pre)
+    return X, y
 
 
 @fallback_to(stub_perform_split)
@@ -61,7 +81,13 @@ def perform_split(X, y):
     3. Use a random_state of 1999 for reproducibility.
     4. Return X_train, X_test, y_train and y_test.
     """
-    raise NotImplementedExercise
+    return train_test_split(
+        X,
+        y,
+        test_size=0.3,
+        stratify=y,
+        random_state=1999,
+    )
 
 
 @fallback_to(stub_get_classifier)
@@ -82,7 +108,10 @@ def get_classifier(model_type):
     ValueError
         If model_type is not a recognised model name.
     """
-    return NotImplementedExercise
+    try:
+        return clone(MODELS[model_type])
+    except KeyError as exc:
+        raise ValueError(f"Unknown model_type: {model_type}") from exc
 
 
 @fallback_to(stub_train_model)
@@ -93,15 +122,17 @@ def train_model(X, y, model_obj):
     2. Fit the 'model_obj' using this data.
     3. Return the now-fitted model object.
     """
-    return NotImplementedExercise
+    return model_obj.fit(X, y)
 
 
 @fallback_to(stub_generate_predictions)
 def generate_predictions(X, model):
     """
     Instructions:
-    1. Use the fitted 'model' object to predict class labels for the feature matrix 'X'.
-    2. Use the same 'model' to calculate the predicted probabilities for each class.
+    1. Use the fitted 'model' object to predict class labels for the feature
+       matrix 'X'.
+    2. Use the same 'model' to calculate the predicted probabilities for
+       each class.
     3. Return a tuple containing:
        - The array of predicted class labels (y_pred).
        - The 2D array of predicted probabilities (y_prob).
@@ -112,7 +143,9 @@ def generate_predictions(X, model):
     Returns:
     tuple: (y_pred, y_prob)
     """
-    raise NotImplementedExercise
+    y_pred = model.predict(X)
+    y_prob = model.predict_proba(X)
+    return y_pred, y_prob
 
 
 @fallback_to(stub_get_metrics_df)
@@ -133,7 +166,13 @@ def get_metrics_df(y_test, y_pred):
     Returns:
     pd.DataFrame: A formatted metrics report.
     """
-    raise NotImplementedExercise
+    report = classification_report(
+        y_test,
+        y_pred,
+        output_dict=True,
+        zero_division=0,
+    )
+    return pd.DataFrame(report).transpose().round(2)
 
 
 @fallback_to(stub_encode_labels)
@@ -152,18 +191,18 @@ def encode_labels(y):
     np.ndarray: Encoded labels represented as integers (e.g. 0 and 1
     for a binary classification problem).
     """
-    raise NotImplementedExercise
-
-
+    encoder = LabelEncoder()
+    return encoder.fit_transform(y)
 
 
 @fallback_to(stub_compute_roc_data)
 def compute_roc_data(y_test, y_prob):
     """
     Instructions:
-    1. Use 'roc_curve' from sklearn.metrics to calculate the False Positive Rate (fpr)
-       and True Positive Rate (tpr).
-       Note: Use the second column of 'y_prob' (probabilities for the positive class).
+    1. Use 'roc_curve' from sklearn.metrics to calculate the False Positive
+       Rate (fpr) and True Positive Rate (tpr).
+       Note: Use the second column of 'y_prob' (probabilities for the
+       positive class).
     2. Calculate the Area Under the Curve (AUC) using the 'auc' function.
     3. Return a pandas DataFrame with three columns: 'fpr', 'tpr', and 'auc'.
        (The 'auc' value should be the same for all rows).
@@ -176,7 +215,13 @@ def compute_roc_data(y_test, y_prob):
     Returns:
     pd.DataFrame: DataFrame containing fpr, tpr, and the scalar auc score.
     """
-    raise NotImplementedExercise
+    probabilities = np.asarray(y_prob)
+    if probabilities.ndim == 2:
+        probabilities = probabilities[:, 1]
+
+    fpr, tpr, _ = roc_curve(y_test, probabilities)
+    roc_auc = auc(fpr, tpr)
+    return pd.DataFrame({"fpr": fpr, "tpr": tpr, "auc": roc_auc})
 
 
 def plot_roc(classifier_data):
@@ -218,8 +263,11 @@ def scatter_by_group(df, group_var, title):
         an explanatory message if fewer than two continuous
         variables are available.
     """
-    numeric_cols = (df.select_dtypes(include="number")
-                    .drop(columns=[group_var], errors="ignore").columns.tolist())
+    numeric_cols = (
+        df.select_dtypes(include="number")
+        .drop(columns=[group_var], errors="ignore")
+        .columns.tolist()
+    )
     if len(numeric_cols) < 2:
         fig, ax = plt.subplots(figsize=(8, 4))
         ax.axis("off")

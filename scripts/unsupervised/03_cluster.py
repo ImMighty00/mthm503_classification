@@ -31,14 +31,26 @@ def main(input_csv, out_dir, height, k):
     fig_dendro.savefig(p / "dendrogram.jpg", format='jpg', dpi=150)
     click.echo(f"Dendrogram saved in {p}")
     labels = get_cluster_labels(Z, height=height)
+    hierarchy = df[["geography_code", "lsoa_name"]].copy()
+    hierarchy["cluster"] = labels
+    hierarchy.to_csv(p / "hierarchical_membership.csv", index=False)
     df_pca = project_pca(df_scaled)
     fig = plot_cluster_scatter(df_pca, labels, title=f"Hierarchical Clusters (Height {height})")
     fig.savefig(p / "hcluster_scatter.jpg", dpi=150)
     click.echo(f"Scatter plot saved in {p}")
     # Now for kmeans
     model = run_kmeans(df_scaled, k)
+    membership = df[["geography_code", "lsoa_name"]].copy()
+    membership["cluster"] = model.labels_
+    membership.to_csv(p / "kmeans_membership.csv", index=False)
+    numeric_df = df.select_dtypes(include="number")
+    profiles = numeric_df.assign(cluster=model.labels_).groupby("cluster").mean()
+    profiles.insert(0, "n_lsoas", membership.groupby("cluster").size())
+    profiles.to_csv(p / "kmeans_profiles.csv")
     df_pca['cluster'] = model.labels_.astype(str)
-    fig_scatter = plot_cluster_scatter(df_pca, model.labels_, k)
+    fig_scatter = plot_cluster_scatter(
+        df_pca, model.labels_, title=f"K-Means Clusters (k={k})"
+    )
     figs = plot_centroids(model.cluster_centers_, scaler, df_scaled.columns, k)
     figs[0].savefig(p / "kmeans_1.jpg", dpi=150)
     figs[1].savefig(p / "kmeans_2.jpg", dpi=150)

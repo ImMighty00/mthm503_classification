@@ -37,42 +37,21 @@ def check_exists(path):
 
 ## Overview
 
-This report investigates whether it is possible to predict whether a driver was injured in a road traffic collision when an injured front-seat passenger was also present. The analysis uses classification models fitted to road collision data derived from the [UK STATS19](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data) database.
-
-In this section, briefly describe:
-
-- what is being predicted (driver injury)
-- the type of data being used (road collision data)
-- the purpose of the analysis
-- the classification models fitted
-
-You may wish to write a short paragraph similar to:
-
-"This report investigates whether it is possible to predict whether a driver was injured in a road traffic collision when an injured front-seat passenger was also present. The analysis uses information describing the collision, vehicle and road environment to build classification models capable of estimating the probability of driver injury.
-
-Do not describe implementation details, code, software, or the modelling pipeline in this section.
+This report asks whether a driver’s injury status can be predicted for road collisions in which a front-seat passenger was injured. It compares logistic regression, a partitioning tree, and a class-weighted random forest using information about the driver, impact, road, speed limit, and time of day. The purpose is to assess what predictive signal these recorded characteristics contain, not to infer causes of injury.
 
 ## The data
 
-Describe the dataset used in your analysis.
-
-The analysis is based on data from the UK STATS19 road safety statistics collection. The modelling dataset was created by combining information from multiple STATS19 tables describing:
+The analysis uses UK STATS19 road-safety data. The modelling table combines records describing:
 
 - collisions
 - vehicles involved in collisions
 - casualties involved in collisions
 
-These tables were joined together to create a single analysis dataset suitable for supervised learning.
-
-The data were then restricted to:
-
-- collisions involving an injured front-seat passenger
-
-Each row in the final dataset represents a single driver involved in a qualifying collision.
+The data were restricted to collisions involving an injured front-seat passenger. Each row represents one driver in a qualifying collision. The extracted dataset contained 6,693 rows; after removing missing values and records marked with the invalid code `-1`, 6,692 rows remained.
 
 ## Variables
 
-The coursework pipeline initially selects a small set of variables for analysis. At the time of writing these are:
+The analysis uses these variables:
 
 - `driver_injured` (outcome variable)
 - `sex_of_driver`
@@ -82,171 +61,71 @@ The coursework pipeline initially selects a small set of variables for analysis.
 - `road_type`
 - `hour_of_day`
 
-The outcome variable is driver_injured. All remaining variables are used as predictors.
-
-The default variable selection is controlled by the `COLUMNS_TO_KEEP` list in:
-
-`scripts/supervised/01_load_data_cw.py`
-
-You are encouraged to experiment with alternative predictor variables if you believe they may improve model performance or provide additional insight. If you modify the variable selection, make regular commits to GitHub so that your work is version controlled and changes can be tracked.
+`driver_injured` is the outcome. The other six variables are predictors. Categorical predictors were converted to indicator columns before fitting the models.
 
 ## Data preparation
 
-Briefly describe any data preparation performed prior to modelling. This may include:
-
-- handling missing values
-- excluding unknown or invalid values
-- converting categorical variables into indicator (dummy) variables
-- creating derived variables where appropriate
-
-You may also include summary statistics or tables that help describe the data.
+Rows with missing values or the invalid `-1` code in the selected fields were removed. This removed one row. Categorical variables were represented with dummy variables. The analysis retains reported categories such as “Not known” and “unknown (self reported)” where they are valid recorded values; these should be interpreted cautiously because they may reflect data quality as well as collision characteristics.
 
 ## Class balance (important)
 
-Describe the distribution of the outcome variable.
-
-You should explicitly identify:
-
-- the majority class
-- the minority class
-- whether the dataset is balanced or imbalanced
-
-Explain why class balance matters for classification problems.
-
-In particular, discuss:
-
-- why overall accuracy can be misleading
-- why a classifier that always predicts the majority class may appear successful
-- why threshold-independent measures such as ROC curves and AUC are useful
-
-You do not need to correct class imbalance unless you choose to, but you should acknowledge its presence and discuss its implications.
+The cleaned data contain 4,158 injured drivers (62.1%) and 2,534 drivers recorded as not injured (37.9%), so the outcome is moderately imbalanced. A classifier that always predicts “injured” would already achieve 62.1% accuracy. Accuracy alone therefore overstates how useful a model is, especially if the aim is to identify the less common non-injured cases. Recall by class and ROC AUC provide a fuller view; AUC assesses ranking across probability thresholds rather than only the default 0.5 cut-off.
 
 ## Exploratory analysis
 
-Carry out a small amount of exploratory analysis to understand the structure of the data.
-
-The aim of this section is to identify potentially useful patterns rather than to produce a large collection of plots.
-
-You may consider:
-
-- summary statistics by outcome group
-- frequency tables for categorical variables
-- simple visualisations of important predictors
-- relationships between predictors and driver injury
-
-This coursework uses a mixture of categorical and numerical variables, so scatterplots may not always be the most informative choice.
+The figure below compares the two numerical predictors, speed limit and hour of day, by injury status. The points overlap heavily, so these two variables alone do not visibly separate injured from non-injured drivers. This is consistent with the modest model scores. The categorical predictors still show differences in the observed injury proportions: for example, the injury rate is 74.2% among female drivers and 57.6% among male drivers. These are descriptive associations within this selected dataset, not causal effects.
 
 ## Exploratory Data Analysis
 
-If you include visualisations:
+The exploratory plot is a scatterplot of hour of day against speed limit, with points marked by the recorded injury outcome. It shows no clear boundary between the two classes. Some categorical groups have different observed rates, but the overlap and the presence of “unknown” categories suggest that these predictors do not determine injury status reliably.
 
-- explain what is being shown
-- comment on any patterns that appear relevant
-- discuss whether the classes appear easy or difficult to separate
-
-It is entirely reasonable to conclude that little obvious separation exists. Absence of structure is still a meaningful result.
+![Exploratory analysis](../../artefacts/supervised/cw/eda.jpg)
 
 ## Logistic Regression
 
-Fit a Logistic Regression classifier and discuss the results.
-
-You should comment on:
-
-- which variables appear most influential
-- whether the direction of any effects appears plausible
-- whether the model suggests strong or weak separation between classes
-
-Focus on interpretation rather than mechanics.
-
-Avoid reproducing large blocks of model output. Instead, summarise the aspects of the model that are most relevant to understanding driver injury risk.
+The fitted logistic model assigns the strongest coefficient magnitudes to driver-sex categories and some first-point-of-impact categories. The fitted tree also places most of its feature importance on driver sex, followed by hour of day and speed limit. Exploratory rates show higher recorded injury proportions for female than male drivers, and differences across impact categories; however, “unknown” groups are small or potentially affected by recording practices. These patterns are predictive associations in this dataset and should not be read as causal effects. The large class-wise overlap and AUC below 0.70 indicate weak separation.
 
 ## Partitioning Tree Classifier
 
-Fit a Partitioning Tree classifier and compare its behaviour with the Logistic Regression model.
-
-Possible points to discuss include:
-
-- whether different variables appear important
-- whether the decision rules are easy to interpret
-- whether the model appears to fit the data better or worse
-- whether there are signs of instability or overfitting
-
-You do not need to declare an overall winner, but you should justify any conclusions you draw.
+The depth-limited tree offers threshold-based rules, but its test performance is slightly below logistic regression. Both models highlight driver sex and collision circumstances, although the tree emphasizes time of day and speed limit more clearly. The tree’s maximum depth of five limits complexity, but a single tree can still be sensitive to changes in the sample; its rules should be treated as a compact summary rather than stable causal explanations.
 
 ## Model evaluation (ROC and AUC)
 
-Evaluate both classifiers using ROC curves and AUC.
+The test set contains 2,008 observations. The table reports performance for the injured (`True`) and not-injured (`False`) classes.
 
 
 ```{python}
 #| echo: false
-report = "../../artefacts/supervised/cw/logistic_metrics.csv"
-if(check_exists(report)):
-    print(pd.read_csv(report))
-
+metric_files = {
+    "Logistic regression": "../../artefacts/supervised/cw/logistic_metrics.csv",
+    "Decision tree": "../../artefacts/supervised/cw/tree_metrics.csv",
+    "Random forest": "../../artefacts/supervised/cw/forest_metrics.csv",
+}
+rows = []
+for model_name, path in metric_files.items():
+    if check_exists(path):
+        metrics = pd.read_csv(path, index_col=0)
+        for outcome in ["False", "True"]:
+            rows.append({"Model": model_name, "Outcome": outcome,
+                         **metrics.loc[outcome].to_dict()})
+pd.DataFrame(rows).set_index(["Model", "Outcome"]).round(2)
 ```
 
+![Logistic regression ROC curve](../../artefacts/supervised/cw/logistic_roc.jpg)
 
-![ROC Curve Comparison](../../artefacts/supervised/cw/logistic_roc.jpg)
+![Decision tree ROC curve](../../artefacts/supervised/cw/tree_roc.jpg)
 
-```{python}
-#| echo: false
-report = "../../artefacts/supervised/cw/tree_metrics.csv"
-if(check_exists(report)):
-    print(pd.read_csv(report))
+![Random forest ROC curve](../../artefacts/supervised/cw/forest_roc.jpg)
 
-```
-
-
-
-![ROC Curve Comparison](../../artefacts/supervised/cw/tree_roc.jpg)
-
-
-## Discuss:
-
-- what an ROC curve represents
-- the reported AUC values
-- differences between model performance
-- whether either model performs meaningfully better than random guessing
-- the effect of class imbalance on interpretation
-- whether one classifier clearly dominates the other
-
-Modest predictive performance is entirely plausible. Avoid overstating conclusions.
+The ROC curve plots the true-positive rate against the false-positive rate as the probability threshold changes. AUC is 0.50 for random ranking and 1.00 for perfect ranking. In this run, logistic regression has AUC 0.637, the tree 0.615, and the random forest 0.634, all only modestly above random. At the default threshold, logistic regression and the tree recover most injured drivers (recall 0.93 and 0.88) but identify few non-injured drivers (recall 0.18 and 0.19). The class-weighted forest shifts that balance: it identifies more non-injured drivers (recall 0.66) but misses more injured drivers (recall 0.54). Its accuracy is 0.58, below the 0.621 majority-class baseline. No model is strong; the forest trades injured-class recall for non-injured-class recall without improving overall discrimination.
 
 ## Limitations and extensions
 
-Briefly discuss the limitations of the analysis.
-
-### Possible limitations include:
-
-- a limited number of predictor variables
-- class imbalance
-- measurement error in collision data
-- simplifying assumptions made by the models
-- lack of causal interpretation
-
-### Possible extensions include:
-
-- additional predictor variables
-- alternative classifiers
-- feature engineering
-- class rebalancing methods
-- alternative evaluation metrics
-
-Focus on realistic improvements rather than speculative claims.
+The analysis is restricted to collisions with an injured front-seat passenger, so its findings do not automatically generalise to all collisions. It uses a limited set of recorded predictors, and unknown or self-reported categories may introduce measurement and recording effects. Class imbalance makes the default-threshold predictions poor at recognising the non-injured class. The models identify associations, not causes. As an extension, a class-weighted random forest is added to test whether a more flexible ensemble improves ranking or minority-class detection; it is compared using the same held-out split.
 
 ## Conclusion
 
-Summarise your findings in three or four sentences.
-
-You should briefly state:
-
-- what you attempted to predict
-- whether useful predictive performance was achieved
-- the main strengths and weaknesses of the analysis
-- what you would investigate next
-
-Do not introduce any new results in the conclusion.
+This analysis tested whether six recorded driver, impact, road, and timing variables can predict driver injury when a front-seat passenger was injured. All three models achieved only modest discrimination (AUC 0.615–0.637). Logistic regression and the tree rarely identify non-injured drivers at the default threshold; the class-weighted forest improves that class recall but lowers injured-driver recall and overall accuracy. A useful next step would be to evaluate additional predictors and thresholds while preserving a separate test set.
 
 ## Record of AI use (mandatory) MTHM503 supervised coursework
 

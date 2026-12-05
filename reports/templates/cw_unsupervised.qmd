@@ -38,19 +38,7 @@ def check_exists(path):
 
 This report uses unsupervised learning techniques to investigate whether Lower Layer Super Output Areas (LSOAs) in Hull and the East Riding of Yorkshire can be grouped according to selected demographic, health and socio-economic characteristics derived from the 2021 Census.
 
-The aim is to identify whether distinct types of neighbourhood emerge naturally from the data without using any predefined labels or outcome variables.
-
-In this section, briefly describe:
-
-- what is being clustered (LSOAs)
-- the characteristics used to describe them
-- why clustering is an appropriate tool for identifying groups of similar neighbourhoods
-
-You may wish to write a short paragraph similar to:
-
-> This report uses unsupervised learning techniques to investigate whether neighbourhoods in Hull and the East Riding of Yorkshire can be grouped according to patterns of health, disability, economic activity and household characteristics. The objective is to explore whether distinct types of communities emerge naturally from the data.
-
-Do not describe code or implementation details here.
+The aim is to identify whether distinct types of neighbourhood emerge from the data without predefined labels. The analysis clusters Lower Layer Super Output Areas (LSOAs) using Census measures of health, disability, car access, occupation, economic activity and retirement. I compare hierarchical clustering with K-Means, then examine whether using proportions instead of counts changes the neighbourhood profiles.
 
 ## The data
 
@@ -73,7 +61,7 @@ The analysis focuses on LSOAs located within:
 - Kingston upon Hull
 - East Riding of Yorkshire
 
-Each row in the analysis dataset corresponds to a single LSOA.
+The cleaned analysis contains 381 LSOAs, with one row per area.
 
 ### Combining Census tables
 
@@ -91,7 +79,7 @@ The resulting dataset combines measures describing different aspects of neighbou
 
 ### Variables supplied for analysis
 
-The coursework pipeline initially selects the following variables:
+The main clustering uses these seven count variables:
 
 - `n_unhealthy`
 - `n_healthy`
@@ -101,7 +89,7 @@ The coursework pipeline initially selects the following variables:
 - `n_unestablished`
 - `n_long_term_sick`
 
-These variables represent counts of residents within each LSOA falling into particular Census categories.
+They represent residents or households in each LSOA falling into the specified Census categories. The source table also supplies corresponding proportions; I use those in a separate extension below.
 
 ### Variable definitions
 
@@ -117,173 +105,101 @@ The supplied variables are derived from Census categories as follows:
 
 ### Important
 
-The default analysis uses these count variables because they are selected in:
-
-`scripts/unsupervised/01_load_data_cw.py`
-
-However, the SQL query used to create the dataset also calculates several proportion variables.
-
-For example:
-
-- proportion unhealthy
-- proportion disabled
-- proportion with no vehicle access
-- proportion long-term sick
-
-You are encouraged to consider whether clustering on counts or proportions gives a more meaningful representation of neighbourhood similarity.
-
-Modifying the variable selection is part of the analytical task.
-
-If you choose to experiment with alternative variables, commit your changes regularly to GitHub and explain your decisions in the report.
+The main solution standardises these seven counts before calculating distances. Standardisation puts variables with different numeric ranges on comparable scales, but it does not remove the fact that several counts move together or that counts describe totals rather than neighbourhood composition.
 
 ## Interpretation of the variables
 
-Before clustering, think carefully about what these variables represent.
-
-The supplied variables are counts rather than proportions. As a result:
-
-- larger LSOAs may tend to have larger values for many variables
-- some apparent differences may reflect population size rather than social characteristics
-- highly populated areas may appear similar simply because many counts are large
-
-This means that clusters based on counts may partly reflect neighbourhood size.
-
-Proportion variables may reduce this effect by describing the composition of an area rather than the total number of residents.
-
-You may discuss and explore these issues within your analysis.
+The pairwise plots show strong positive associations among several count variables, particularly unhealthy health, disability, and long-term sickness. This suggests that shared scale or underlying population composition contributes to the distances. Standardisation prevents a variable from dominating solely because its units are larger, but it does not eliminate correlations or convert totals into rates. Proportions are therefore useful for asking a different question: which areas have similar population composition, irrespective of their total counts.
 
 ## Exploratory data analysis
 
-Before clustering, explore the relationships between the variables.
-
-You should discuss:
-
-- differences in scale between variables
-- whether variables appear strongly correlated
-- whether the data contain outliers
-- why standardisation may be required before clustering
-
-You may include visualisations such as scatterplots, pair plots, histograms or correlation heatmaps.
-
-For example:
+The figure shows pairwise scatterplots and histograms for the seven count variables. Several pairs rise together, and some distributions are right-skewed with isolated high values. Standardisation is necessary because the variables are measured on different ranges. The large isolated observations may have substantial influence on distance-based clustering, so cluster profiles and the LSOAs in very small clusters need careful inspection.
 
 ![Exploratory analysis](../../artefacts/unsupervised/cw/scatterplot.jpg)
 
-Do not simply include plots without interpretation.
-
-Explain any interesting patterns you observe and why they might affect the clustering.
 
 ## Hierarchical clustering
 
-Hierarchical clustering identifies groups of similar LSOAs without requiring the number of clusters to be specified in advance.
-
-You should:
-
-- state the distance metric used
-- state the linkage method used
-- briefly justify your choices
-- explain what the dendrogram represents
+Hierarchical clustering was applied to standardised counts using Euclidean distances and Ward linkage. Ward linkage joins groups to limit the increase in within-cluster variation, which suits the aim of forming compact groups. The dendrogram shows the order and distance at which groups merge. Cutting it at distance 10 gives eight clusters with sizes 45, 41, 64, 109, 7, 50, 64, and 1. The singleton and seven-area cluster indicate that this cut isolates unusual profiles, so the result is useful for exploration but not evidence of eight equally broad neighbourhood types.
 
 ### Dendrogram
 
 ![Hierarchical clustering](../../artefacts/unsupervised/cw/dendrogram.jpg)
 
-You should justify where you choose to cut the dendrogram and explain why that choice produces a useful clustering solution.
-
-There is no single correct answer.
 
 ## Visualising clusters using PCA
 
-Principal Components Analysis (PCA) can be used to visualise high-dimensional data in two dimensions.
-
-You should explain:
-
-- what PCA does in general terms
-- why PCA is useful for visualising clustering results
-- whether the clusters appear well separated
+PCA forms new axes that capture directions of variation in the standardised variables. The first two components reduce the seven-dimensional data to a two-dimensional view; this makes broad separation and outliers easier to inspect, but some information is inevitably lost. The plot shows overlap among many areas and one clearly isolated area, rather than cleanly separated compact groups.
 
 ![PCA, first two dimensions with cluster membership](../../artefacts/unsupervised/cw/hcluster_scatter.jpg)
 
-Remember that PCA is a visualisation tool and does not determine the clusters itself.
+PCA is only a visualisation here; the clusters were formed using the original standardised variables, not by PCA.
 
 ## K-Means clustering
 
-K-Means clustering requires the number of clusters to be specified in advance.
-
-You should:
-
-- explain how you selected the number of clusters
-- comment on whether alternative values of k were considered
-- interpret the resulting clusters
+K-Means was run with k=4 to provide a compact set of profiles that could be compared with the hierarchical solution. The silhouette comparison below shows that k=4 is not the strongest separation by that score for the count variables; k=2 and k=3 score higher. I retain k=4 as an exploratory, more detailed description, and interpret it cautiously rather than claiming it is a uniquely correct choice.
 
 ### Cluster centroids
 
-The centroid plots summarise the average characteristics of each cluster.
+The figure shows the average original-scale count profile for each cluster. Because counts are strongly related, the largest values can reflect totals as well as composition.
 
 ![Summary of cluster centres](../../artefacts/unsupervised/cw/kmeans_1.jpg)
 
-Discuss:
-
-- which variables distinguish the clusters
-- whether some clusters appear healthier or less healthy
-- whether some clusters appear more affluent or deprived
-- whether the clusters correspond to plausible neighbourhood types
+Cluster 1 (90 LSOAs) has the least favourable average profile among the three broad groups: higher unhealthy-health, disability, no-car, unskilled, and long-term-sickness proportions. Cluster 2 (172 LSOAs) has comparatively lower values for these measures and higher healthy-health and retirement proportions. Cluster 0 (118 LSOAs) is generally intermediate. Cluster 3 contains one LSOA, Kingston upon Hull 012C, whose unusually high unestablished population count strongly affects its assignment; it should be described as an outlier profile rather than a representative neighbourhood type. These labels are descriptive, not rankings of areas or residents.
 
 ### PCA visualisation
 
-Use PCA to visualise the K-Means solution.
+The K-Means PCA view shows some separation along the first component, substantial overlap between the two larger groups, and a single extreme point. This supports treating the groups as broad exploratory profiles rather than sharply separated natural classes.
 
 ![First two dimensions of data from PCA with cluster memberships](../../artefacts/unsupervised/cw/kmeans_scatter.jpg)
 
-Comment on whether the clusters appear well separated and compare this with the hierarchical clustering solution.
 
 ## Comparison and interpretation
 
-Compare the hierarchical clustering and K-Means results.
-
-You may consider:
-
-- whether both methods produce similar groupings
-- whether certain LSOAs consistently belong together
-- which clustering appears easier to interpret
-- whether differences between methods change your conclusions
-
-Remember that clustering is exploratory. Careful interpretation and justification are more important than finding a single "correct" answer.
+The two methods only partly agree: their adjusted Rand index is approximately 0.32, indicating that the assignments are not interchangeable. The hierarchical solution gives eight groups at the selected cut, while K-Means gives four, so they answer different levels of detail. K-Means is easier to summarise with centroids; hierarchical clustering makes the merge structure and small unusual groups visible. Both flag an unusual area, while the overall overlap cautions against treating either partition as definitive.
 
 ## Limitations and extensions
 
-Discuss limitations of your analysis.
+The analysis uses a limited set of Census indicators and is sensitive to variable choice, scaling, the number of clusters, and outliers. Counts can reflect totals as well as social composition, while proportions can hide differences in absolute population size. Cluster labels have no intrinsic ordering, and the data do not establish causes or validate a policy typology. As an extension, I cluster the corresponding proportions and compare the profiles, silhouette scores, and assignments with the count-based result.
 
-Possible limitations include:
+## Extension: clustering neighbourhood proportions
 
-- use of a limited number of Census variables
-- sensitivity to scaling choices
-- use of counts rather than proportions
-- population size influencing the results
-- difficulty assigning real-world meaning to some clusters
+I repeated the K-Means analysis with eight proportion variables, keeping k=4 and the random seed fixed. This changes the question from grouping areas by counts to grouping them by the composition of their populations. The comparison metrics below include the silhouette score (larger indicates tighter, better-separated clusters for this data) and the adjusted Rand index (1 means identical partitions; values near 0 indicate little agreement).
 
-Possible extensions include:
+```{python}
+#| echo: false
+extension_dir = Path("../../artefacts/unsupervised/cw/proportion_extension")
+comparison = pd.read_csv(
+    extension_dir / "count_vs_proportion_metrics.csv"
+).round(3)
+comparison
+```
 
-- using proportion variables instead of counts
-- including additional Census variables
-- applying alternative clustering methods
-- exploring clusters geographically
-- comparing Hull and East Riding separately
+The two solutions are not identical: at k=4, the proportion-based silhouette is 0.328 versus 0.298 for counts, and the adjusted Rand index is 0.393. This indicates moderate separation within the proportion solution and partial agreement between the assignments. The silhouette-by-k results below show that no single cluster count is clearly optimal for every representation; counts score higher at k=3, while proportions score higher at k=2.
 
-You do not need to implement all of these extensions to achieve a high mark. However, you should demonstrate an ability to modify and extend the analysis pipeline where appropriate.
+```{python}
+#| echo: false
+silhouette_by_k = pd.read_csv(
+    extension_dir / "silhouette_by_k.csv"
+).pivot(index="k", columns="features", values="silhouette").round(3)
+silhouette_by_k
+```
+
+The mean proportion profiles provide a composition-based interpretation of the four clusters:
+
+```{python}
+#| echo: false
+proportion_profiles = pd.read_csv(
+    extension_dir / "proportion_profiles.csv", index_col=0
+).round(3)
+proportion_profiles
+```
+
+![Mean Census proportions by K-Means cluster](../../artefacts/unsupervised/cw/proportion_extension/proportion_profiles.jpg)
 
 ## Conclusion
 
-Summarise your findings in three or four sentences.
-
-You should briefly state:
-
-- what patterns were identified
-- whether meaningful groups of neighbourhoods emerged
-- what remained uncertain
-- what additional work might improve understanding of the data
-
-Do not introduce new results in the conclusion.
+The count-based analysis suggests broad differences in health, disability, car access, occupation, and economic activity, but the clusters overlap and depend on the chosen variables and cut settings. K-Means separates three broad groups and one unusual LSOA, while the hierarchical solution yields eight groups at the selected distance cut and only partly agrees with K-Means. The proportion-based extension tests whether these patterns persist when neighbourhood composition is emphasised over totals. Further work should compare alternative variables and cluster counts and map the groups before using them to guide decisions.
 
 ## Record of AI Use for MTHM503
 

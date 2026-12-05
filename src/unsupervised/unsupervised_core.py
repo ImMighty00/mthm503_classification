@@ -6,9 +6,14 @@ from sklearn.preprocessing import StandardScaler
 from scipy.cluster.hierarchy import linkage, fcluster, dendrogram
 from sklearn.decomposition import PCA
 from src.unsupervised.stubs import (
-    stub_scale_data, stub_run_kmeans, stub_compute_linkage, stub_get_cluster_labels,
-    stub_project_pca, stub_get_summary_stats)
-from src.utils import NotImplementedExercise, fallback_to
+    stub_scale_data,
+    stub_run_kmeans,
+    stub_compute_linkage,
+    stub_get_cluster_labels,
+    stub_project_pca,
+    stub_get_summary_stats,
+)
+from src.utils import fallback_to
 
 
 @fallback_to(stub_scale_data)
@@ -19,9 +24,17 @@ def scale_data(df):
     2. Initialize and fit a StandardScaler to these columns.
     3. Transform the data and create a NEW DataFrame with the same column
        names and index as the original.
-    4. Return a tuple containing: (the fitted scaler object, the scaled DataFrame).
+    4. Return a tuple containing the fitted scaler and scaled DataFrame.
     """
-    raise NotImplementedExercise
+    numeric_data = df.select_dtypes(include="number")
+    scaler = StandardScaler()
+    scaled_values = scaler.fit_transform(numeric_data)
+    scaled_df = pd.DataFrame(
+        scaled_values,
+        columns=numeric_data.columns,
+        index=numeric_data.index,
+    )
+    return scaler, scaled_df
 
 
 @fallback_to(stub_run_kmeans)
@@ -32,7 +45,8 @@ def run_kmeans(data, k):
     2. Fit the model to the provided 'data'.
     3. Return the fitted KMeans object.
     """
-    raise NotImplementedExercise
+    model = KMeans(n_clusters=k, random_state=42, n_init=10)
+    return model.fit(data)
 
 
 @fallback_to(stub_compute_linkage)
@@ -40,17 +54,17 @@ def compute_linkage(scaled_data, method='ward'):
     """
     Instructions:
     1. Use the 'linkage' function from scipy.cluster.hierarchy.
-    2. Compute the linkage matrix using the specified 'method' (default is 'ward').
+    2. Compute the linkage matrix using the specified method (default: 'ward').
     3. Return the linkage matrix (Z).
     """
-    raise NotImplementedExercise
+    return linkage(scaled_data, method=method)
 
 
 def create_dendrogram(Z, title="Hierarchical Clustering Dendrogram"):
     """
     Instructions:
     1. Create a Matplotlib figure and axis (figsize 10, 6).
-    2. Use the 'dendrogram' function from scipy.cluster.hierarchy with the linkage matrix Z.
+    2. Use scipy's 'dendrogram' function with the linkage matrix Z.
     3. Set the title, x-label, and y-label as specified.
     4. Return the Figure object.
     """
@@ -74,12 +88,12 @@ def get_cluster_labels(Z, height):
 
     Parameters:
     Z (ndarray): The linkage matrix computed from compute_linkage.
-    height (float): The distance threshold (y-axis on the dendrogram) at which to cut.
+    height (float): Distance threshold (y-axis on the dendrogram) for the cut.
 
     Returns:
     ndarray: An array of cluster labels for each sample.
     """
-    raise NotImplementedExercise
+    return fcluster(Z, t=height, criterion="distance")
 
 
 @fallback_to(stub_project_pca)
@@ -92,24 +106,28 @@ def project_pca(df, n_components=2):
        into the principal component space.
     3. Convert the resulting NumPy array into a pandas DataFrame.
     4. Name the columns 'PC1', 'PC2', etc., based on the number of components.
-    5. Ensure the index of the new DataFrame matches the index of the input DataFrame.
+    5. Preserve the index of the input DataFrame.
 
     Parameters:
     df (pd.DataFrame): Input data containing only numeric, scaled variables.
     n_components (int): The number of principal components to calculate.
 
     Returns:
-    pd.DataFrame: A DataFrame containing the projected Z-values (principal components).
+    pd.DataFrame: A DataFrame containing the principal component values.
     """
-    raise NotImplementedExercise
+    pca = PCA(n_components=n_components)
+    projected = pca.fit_transform(df)
+    columns = [f"PC{i + 1}" for i in range(n_components)]
+    return pd.DataFrame(projected, columns=columns, index=df.index)
 
 
 def plot_cluster_scatter(df_pca, labels, title="Cluster Visualisation"):
     """
-    Generates a 2D projection of the clustering results using Principal Components.
+    Generates a 2D projection of the cluster results using principal
+    components.
 
-    This function visualizes high-dimensional clusters by plotting the first two
-    principal components (PC1 and PC2). While the clustering itself may have
+    This function visualises high-dimensional clusters by plotting the first
+    two principal components (PC1 and PC2). While clustering may have
     happened across many variables, this plot 'squashes' that information into
     two dimensions to help us see if the clusters are spatially distinct.
 
@@ -123,11 +141,13 @@ def plot_cluster_scatter(df_pca, labels, title="Cluster Visualisation"):
         title (str): The text to display at the top of the figure.
 
     Returns:
-        matplotlib.figure.Figure: A figure object showing a colored scatter plot
-            with a legend identifying each cluster.
+        matplotlib.figure.Figure: A figure showing a scatter plot with a legend
+            identifying each cluster.
     """
     fig, ax = plt.subplots(figsize=(8, 6))
-    scatter = ax.scatter(df_pca['PC1'], df_pca['PC2'], c=labels, cmap='viridis', alpha=0.7)
+    scatter = ax.scatter(
+        df_pca['PC1'], df_pca['PC2'], c=labels, cmap='viridis', alpha=0.7
+    )
     ax.set_title(title)
     ax.set_xlabel('Principal Component 1')
     ax.set_ylabel('Principal Component 2')
@@ -174,7 +194,8 @@ def get_summary_stats(df):
     Non-numeric columns are handled according to the behaviour of
     ``pandas.DataFrame.describe()``.
     """
-    raise NotImplementedExercise
+    summary = df.describe().round(1)
+    return summary.to_string()
 
 
 def _scatter(df, title):
@@ -204,17 +225,20 @@ def plot_centroids(scaled_centers, scaler, colnames, k):
     """
     Instructions:
     1. Create a DataFrame for 'scaled_centers' using the provided column names.
-    2. Use the 'scaler' to inverse_transform the centers back to their original scale.
+    2. Use the scaler to inverse-transform the centres to the original scale.
     3. Create a second DataFrame for these 'original_centers'.
     4. For each DataFrame (Scaled and Original), create a grouped bar chart.
-    5. Each plot should show all features on the x-axis, with bars for each cluster.
+    5. Each plot should show all features, with bars for each cluster.
     6. Return a list containing the two Figure objects.
     """
     # Prepare the two datasets
     original_centers = scaler.inverse_transform(scaled_centers)
     data_sets = [
         ("Original Scale", pd.DataFrame(original_centers, columns=colnames)),
-        ("Standardized (Scaled) Scale", pd.DataFrame(scaled_centers, columns=colnames))
+        (
+            "Standardised (Scaled) Scale",
+            pd.DataFrame(scaled_centers, columns=colnames),
+        )
     ]
     figs = []
     for title_prefix, df in data_sets:
